@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aqours 团体曲排位器</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+:root{
+  --bg:#071a33; --bg2:#0c2647; --panel:#0f2d55; --line:#1f4b80;
+  --text:#eaf4ff; --muted:#8fb3d9; --accent:#2fb4ff; --danger:#ff5d73;
+  --card:84px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:radial-gradient(1200px 600px at 70% -10%,#16447a 0%,var(--bg) 60%) fixed;color:var(--text);
+  font-family:"PingFang SC","Hiragino Sans","Noto Sans CJK SC","Microsoft YaHei",system-ui,sans-serif;}
+body{padding:20px 20px 110px}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 24px;max-width:1280px;margin:0 auto 16px}
+h1{margin:0;font-size:26px;letter-spacing:.04em}
+h1 span{background:linear-gradient(90deg,#4fc3ff,#9be7ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--muted);font-size:13px;margin-top:4px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto;align-items:center}
+button,.btn{appearance:none;border:1px solid var(--line);background:var(--panel);color:var(--text);padding:7px 12px;border-radius:8px;
+  font:inherit;font-size:13px;cursor:pointer;transition:.15s}
+button:hover{border-color:var(--accent);background:#14396a}
+button.primary{background:linear-gradient(135deg,#1e9bff,#36c8ff);border-color:transparent;color:#032040;font-weight:600}
+label.toggle{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);cursor:pointer;user-select:none}
+main{max-width:1280px;margin:0 auto}
+
+/* ===== board ===== */
+#board{border-radius:14px;overflow:hidden;border:1px solid var(--line);background:var(--bg2)}
+.tier{display:flex;min-height:calc(var(--card) + 42px);border-bottom:1px solid var(--line)}
+.tier:last-child{border-bottom:none}
+.label{flex:0 0 118px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;
+  color:#08203d;text-align:center;position:relative;user-select:none}
+.label b{font-size:26px;line-height:1;font-weight:800}
+.label small{font-size:11px;font-weight:700;letter-spacing:.12em;opacity:.75}
+.label .count{font-size:12px;font-weight:700;margin-top:4px;background:rgba(255,255,255,.45);padding:1px 8px;border-radius:10px}
+.label.sel-target{outline:3px dashed #fff;outline-offset:-6px}
+.t4  .label{background:linear-gradient(160deg,#ffe48a,#ffb938)}
+.t8  .label{background:linear-gradient(160deg,#ffd0e2,#ff8fb8)}
+.t16 .label{background:linear-gradient(160deg,#a9f1ec,#3fd0c4)}
+.t32 .label{background:linear-gradient(160deg,#bfe4ff,#5fb8ff)}
+.drop{flex:1;display:flex;flex-wrap:wrap;align-content:flex-start;gap:10px;padding:10px 12px;min-height:100%;transition:background .15s;position:relative}
+.drop.over{background:rgba(47,180,255,.10)}
+.drop.full{background:rgba(255,93,115,.14)}
+.drop:empty::before{content:attr(data-hint);color:#4f74a0;font-size:13px;align-self:center;margin:auto 0;padding-left:4px}
+
+/* ===== pool ===== */
+.pool-wrap{margin-top:18px;border:1px solid var(--line);border-radius:14px;background:rgba(12,38,71,.7)}
+.pool-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line)}
+.pool-head h2{margin:0;font-size:16px;cursor:pointer}
+.pool-head h2 .n{color:var(--muted);font-weight:400;font-size:13px;margin-left:6px}
+.pool-head input{flex:1;min-width:160px;max-width:300px;background:#0a2140;border:1px solid var(--line);color:var(--text);
+  border-radius:8px;padding:7px 10px;font:inherit;font-size:13px;margin-left:auto}
+.pool-head input:focus{outline:none;border-color:var(--accent)}
+#pool{padding:14px;min-height:140px}
+
+/* ===== card ===== */
+.card{width:var(--card);display:flex;flex-direction:column;align-items:center;gap:5px;cursor:grab;user-select:none;-webkit-user-select:none;
+  touch-action:manipulation;-webkit-touch-callout:none;position:relative}
+.card .art{width:var(--card);height:var(--card);border-radius:10px;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 3px 10px rgba(0,0,0,.35);border:2px solid rgba(255,255,255,.18);transition:transform .12s,border-color .12s}
+.card .art img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.card .art .glyph{font-size:30px;font-weight:800;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.35);letter-spacing:-.02em;z-index:1}
+.card .art .wave{position:absolute;left:-10%;right:-10%;bottom:-6px;height:38%;opacity:.35;pointer-events:none}
+.card .name{font-size:11px;line-height:1.3;text-align:center;width:calc(var(--card) + 10px);color:#dcecff;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-all;min-height:2.6em}
+.card:hover .art{transform:translateY(-2px);border-color:rgba(255,255,255,.5)}
+.card.selected .art{border-color:#fff;box-shadow:0 0 0 3px var(--accent),0 3px 12px rgba(0,0,0,.4)}
+.card.placeholder{opacity:.3}
+.card.filedrop .art{border-color:#ffe066;box-shadow:0 0 0 3px #ffe066}
+.card .play{position:absolute;right:4px;bottom:4px;z-index:3;width:26px;height:26px;border-radius:50%;border:none;padding:0;
+  background:rgba(7,26,51,.78);color:#fff;font-size:11px;line-height:26px;text-align:center;cursor:pointer;opacity:.85;transition:.15s}
+.card .play:hover{background:var(--accent);color:#032040;opacity:1;transform:scale(1.1)}
+.card.playing .art{border-color:var(--accent);animation:pulse 1.2s ease-out infinite}
+.card.playing .play{background:var(--accent);color:#032040;opacity:1}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(47,180,255,.75)}100%{box-shadow:0 0 0 12px rgba(47,180,255,0)}}
+#selbar a{text-decoration:none;font-size:12px;padding:6px 10px}
+.rank{position:absolute;top:-6px;left:-6px;z-index:2;background:#fff;color:#08203d;font-size:10px;font-weight:800;border-radius:9px;padding:1px 6px;
+  box-shadow:0 1px 4px rgba(0,0,0,.4)}
+#pool .rank{display:none}
+.ghost{position:fixed;z-index:1000;pointer-events:none;transform:rotate(-4deg) scale(1.06);opacity:.95;filter:drop-shadow(0 10px 18px rgba(0,0,0,.5))}
+
+/* ===== selection bar ===== */
+#selbar{position:fixed;left:50%;bottom:16px;transform:translate(-50%,140%);transition:transform .2s;z-index:500;
+  background:#0d2a50ee;backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:14px;padding:10px 12px;
+  display:flex;flex-wrap:wrap;gap:8px;align-items:center;max-width:calc(100vw - 24px);box-shadow:0 10px 30px rgba(0,0,0,.5)}
+#selbar.show{transform:translate(-50%,0)}
+#selbar .t{font-size:13px;font-weight:600;max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:4px}
+#selbar button{padding:6px 10px;font-size:12px}
+#toast{position:fixed;top:18px;left:50%;transform:translate(-50%,-150%);transition:.2s;background:#ff5d73;color:#fff;padding:8px 16px;
+  border-radius:10px;font-size:13px;z-index:2000;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+#toast.show{transform:translate(-50%,0)}
+#toast.ok{background:#1eaa7a}
+.hint{color:var(--muted);font-size:12px;margin:10px 2px 0;line-height:1.6}
+
+/* ===== export overlay ===== */
+#overlay{position:fixed;inset:0;background:rgba(3,10,22,.85);z-index:3000;display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;padding:20px}
+#overlay.show{display:flex}
+#overlay img{max-width:100%;max-height:78vh;border-radius:10px;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+#overlay .row{display:flex;gap:10px}
+#overlay a{color:#032040;text-decoration:none}
+
+@media (max-width:640px){
+  :root{--card:66px}
+  body{padding:12px 10px 120px}
+  .label{flex-basis:70px}
+  .label b{font-size:19px}
+  .card .art .glyph{font-size:22px}
+  h1{font-size:21px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1><span>Aqours</span> 团体曲排位器</h1>
+    <div class="sub">把歌曲拖到左侧等级栏里：4强 → 8强 → 16强 → 32强</div>
+  </div>
+  <div class="tools">
+    <label class="toggle"><input type="checkbox" id="limitToggle" checked> 名额上限（4 / 4 / 8 / 16）</label>
+    <button id="addBtn">＋ 添加歌曲</button>
+    <button id="shuffleBtn">打乱待选区</button>
+    <button id="resetBtn">重置</button>
+    <button id="bulkBtn">批量导入封面</button>
+    <button id="exportBtn" class="primary">保存为图片</button>
+  </div>
+</header>
+
+<main>
+  <div id="board"></div>
+
+  <section class="pool-wrap">
+    <div class="pool-head">
+      <h2 id="poolTitle">待选歌曲<span class="n" id="poolCount"></span></h2>
+      <input id="search" type="search" placeholder="搜索歌名…">
+    </div>
+    <div id="pool" class="drop" data-zone="pool" data-hint="所有歌曲都已经排进榜单啦"></div>
+  </section>
+  <p class="hint">
+    点一下歌曲就会试听（再点一下停止）。拖动卡片即可排名，同一栏内也能拖动调整先后顺序；手机上长按卡片拖动，或点一下卡片再点左侧等级栏。<br>
+    换专辑封面：把封面图片按歌名命名（如 <code>未体験HORIZON.jpg</code>），点“批量导入封面”一次选中全部，或把一堆图片拖到页面空白处，会按文件名自动匹配歌曲；标点、空格、全半角不影响匹配。单首也可以把图片直接拖到卡片上，或点选卡片后点“换封面”。排名和封面会自动保存在这个浏览器里。
+  </p>
+</main>
+
+<div id="selbar">
+  <span class="t" id="selTitle"></span>
+  <button data-act="t4">放入4强</button>
+  <button data-act="t8">放入8强</button>
+  <button data-act="t16">放入16强</button>
+  <button data-act="t32">放入32强</button>
+  <button data-act="pool">移回待选</button>
+  <button data-act="cover">换封面</button>
+  <button data-act="uncover">恢复默认封面</button>
+  <a id="amLink" class="btn" target="_blank" rel="noopener">Apple Music ↗</a>
+  <button data-act="delete" id="delBtn">删除</button>
+  <button data-act="close">✕</button>
+</div>
+<div id="toast"></div>
+<div id="overlay">
+  <img id="exportImg" alt="排名图片">
+  <div class="row">
+    <button id="closeOverlay">关闭</button>
+  </div>
+  <div class="hint">右键图片选择“复制图片”或“图片另存为”，手机上长按图片保存。</div>
+</div>
+<input type="file" id="fileInput" accept="image/*" hidden>
+<input type="file" id="bulkInput" accept="image/*" multiple hidden>
+
+<script>
+const SONGS = [
+  "君のこころは輝いてるかい？","Step! ZERO to ONE","Aqours☆HEROES",
+  "恋になりたいAQUARIUM","待ってて愛のうた","地元愛♡満タン☆サマーライフ",
+  "青空Jumping Heart","ハミングフレンド","ユメ語るよりユメ歌おう",
+  "夢で夜空を照らしたい","未熟DREAMER","想いよひとつになれ","MIRAI TICKET",
+  "HAPPY PARTY TRAIN","SKY JOURNEY","少女以上の恋がしたい",
+  "ジングルベルがとまらない","聖なる日の祈り",
+  "未来の僕らは知ってるよ","君の瞳を巡る冒険","MY舞☆TONIGHT","MIRACLE WAVE",
+  "WATER BLUE NEW WORLD","WONDERFUL STORIES","勇気はどこに？君の胸に！",
+  "僕らの走ってきた道は…","Next SPARKLING!!","Hop? Stop? Nonstop!","Brightest Melody",
+  "僕らの海でまた会おう","Thank you, FRIENDS!!","未体験HORIZON","Landing action Yeah!!",
+  "Jump up HIGH!!","KOKORO Magic “A to Z”","smile smile ship Start!","Fantastic Departure!",
+  "DREAMY COLOR","No.10","サンシャインぴっかぴか音頭","SORA, FUJI, SUNSHINE!",
+  "なんどだって約束！","ユメ+ミライ＝無限大","Pops heartで踊るんだもん！","冒険Type A, B, C!!",
+  "ホップ・ステップ・ワーイ！","届かない星だとしても","スリリング・ワンウェイ","SUKI for you, DREAM for you!",
+  "Future flight","not ALONE not HITORI","Wake up, Challenger!!","i-n-g, I TRY!!",
+  "Aqours Pirates Desire","心の羽よ君へ飛んでけ！","キセキヒカル","SAKURA-saku KOKORO-saku",
+  "GEMSTONE “DE-A-I”","KU-RU-KU-RU Cruller!","キミノタメボクノタメ","“MY LIST” to you!",
+  "僕らの旅は終わらない","太陽を追いかけろ！","GAME ON！","JIMO-AI Dash!",
+  "幻日ミステリウム","Daydream Warrior","Dance with Minotaurus",
+  "Deep Blue","Deep Resonance","SILENT PAIN","永久hours",
+  "涙×","BANZAI! digital trippers","KA-GA-YA-KI-RA-RI-RA"
+];
+/* default covers: own single where available, otherwise the CHRONICLE compilation that collects the song */
+const COVER_GROUPS={
+  chronicle1517:["君のこころは輝いてるかい？","Step! ZERO to ONE","Aqours☆HEROES","恋になりたいAQUARIUM","待ってて愛のうた","地元愛♡満タン☆サマーライフ","届かない星だとしても","HAPPY PARTY TRAIN","SKY JOURNEY","少女以上の恋がしたい","未来の僕らは知ってるよ","君の瞳を巡る冒険","MY舞☆TONIGHT","MIRACLE WAVE","WATER BLUE NEW WORLD","WONDERFUL STORIES","勇気はどこに？君の胸に！","Future flight","Landing action Yeah!!"],
+  sunshineost:["青空Jumping Heart","ハミングフレンド","ユメ語るよりユメ歌おう","夢で夜空を照らしたい","未熟DREAMER","想いよひとつになれ","MIRAI TICKET"],
+  jinglebell:["ジングルベルがとまらない","聖なる日の祈り"],
+  thankyou:["Thank you, FRIENDS!!","No.10"],
+  rainbow:["僕らの走ってきた道は…","Hop? Stop? Nonstop!","Brightest Melody","Next SPARKLING!!","i-n-g, I TRY!!"],
+  horizon:["未体験HORIZON"],
+  fantastic:["Fantastic Departure!","Aqours Pirates Desire"],
+  chronicle1820:["ホップ・ステップ・ワーイ！","冒険Type A, B, C!!","Jump up HIGH!!","Deep Resonance","Dance with Minotaurus","KOKORO Magic “A to Z”","Wake up, Challenger!!","JIMO-AI Dash!","涙×"],
+  smileship:["smile smile ship Start!"], cruller:["KU-RU-KU-RU Cruller!"], gemstone:["GEMSTONE “DE-A-I”"],
+  notalone:["not ALONE not HITORI"], banzai:["BANZAI! digital trippers"], genjitsu:["幻日ミステリウム"],
+  kiminotame:["キミノタメボクノタメ"], bokuranoumi:["僕らの海でまた会おう"], towahours:["永久hours","僕らの旅は終わらない"]
+};
+const COVER_OF={}; for(const k in COVER_GROUPS) for(const t of COVER_GROUPS[k]) COVER_OF[t]=k;
+function defaultCover(s){
+  if(!s.id.startsWith("s")) return null;
+  return "covers/"+(COVER_OF[s.title]||"chronicle2124")+".jpg";
+}
+const TIERS = [
+  {id:"t4", name:"4强",  sub:"TOP 4",  cap:4},
+  {id:"t8", name:"8强",  sub:"TOP 8",  cap:4},
+  {id:"t16",name:"16强", sub:"TOP 16", cap:8},
+  {id:"t32",name:"32强", sub:"TOP 32", cap:16},
+];
+const MEMBER = ["#FF9547","#FF9EB8","#27C1B7","#DB0839","#66C0FF","#9AA7B8","#FFD010","#C252C6","#FF6FBE"];
+const KEY = "aqours-tier-v1";
+
+/* ---------- state ---------- */
+let state;
+function defaultState(){
+  return {songs:SONGS.map((t,i)=>({id:"s"+i,title:t})), zones:{t4:[],t8:[],t16:[],t32:[],pool:SONGS.map((_,i)=>"s"+i)}, covers:{}, limit:true};
+}
+function load(){
+  let s=null;
+  try{ s=JSON.parse(localStorage.getItem(KEY)); }catch(e){}
+  const base=defaultState();
+  if(!s||!s.zones){ state=base; return; }
+  // merge built-in list with saved custom songs
+  const custom=(s.songs||[]).filter(x=>x.id.startsWith("c"));
+  state={songs:[...base.songs,...custom], zones:{}, covers:s.covers||{}, limit:s.limit!==false};
+  const valid=new Set(state.songs.map(x=>x.id)), seen=new Set();
+  for(const z of ["t4","t8","t16","t32","pool"]){
+    state.zones[z]=(s.zones[z]||[]).filter(id=>valid.has(id)&&!seen.has(id)&&seen.add(id));
+  }
+  for(const x of state.songs) if(!seen.has(x.id)) state.zones.pool.push(x.id);
+}
+function save(){
+  try{ localStorage.setItem(KEY, JSON.stringify(state)); }
+  catch(e){ toast("浏览器存储已满，封面可能没有保存"); }
+}
+const song=id=>state.songs.find(x=>x.id===id);
+const capOf=z=>{const t=TIERS.find(t=>t.id===z); return (t&&state.limit)?t.cap:Infinity;};
+const zoneOf=id=>Object.keys(state.zones).find(z=>state.zones[z].includes(id));
+
+/* ---------- art ---------- */
+function hash(str){let h=2166136261;for(const c of str){h^=c.codePointAt(0);h=Math.imul(h,16777619);}return h>>>0;}
+function glyph(t){
+  const s=t.replace(/^[“"「『(（\s]+/,"");
+  if(/^[A-Za-z]/.test(s)){
+    const w=s.split(/[\s\-.,!?☆]+/).filter(x=>/^[A-Za-z0-9]/.test(x));
+    return (w[0][0]+(w[1]?w[1][0]:"")).toUpperCase();
+  }
+  return [...s][0]||"♪";
+}
+const WAVE='<svg class="wave" viewBox="0 0 120 30" preserveAspectRatio="none"><path d="M0 14 Q15 4 30 14 T60 14 T90 14 T120 14 V30 H0Z" fill="#fff"/><path d="M0 20 Q15 12 30 20 T60 20 T90 20 T120 20 V30 H0Z" fill="#fff" opacity=".6"/></svg>';
+
+function cardEl(id){
+  const s=song(id); const el=document.createElement("div");
+  el.className="card"; el.dataset.id=id;
+  const art=document.createElement("div"); art.className="art";
+  const cov=state.covers[id]||defaultCover(s);
+  if(cov){ const img=new Image(); img.src=cov; img.alt=""; art.appendChild(img); }
+  else{
+    const h=hash(s.title), a=MEMBER[h%9], b=MEMBER[(h>>4)%9===h%9?(h%9+4)%9:(h>>4)%9];
+    art.style.background=`linear-gradient(135deg,${a},${b})`;
+    art.innerHTML=WAVE; const g=document.createElement("span"); g.className="glyph"; g.textContent=glyph(s.title); art.appendChild(g);
+  }
+  const pb=document.createElement("button"); pb.type="button"; pb.className="play"; pb.title="试听";
+  pb.textContent=(id===playingId)?"■":"▶"; art.appendChild(pb);
+  if(id===playingId) el.classList.add("playing");
+  const nm=document.createElement("div"); nm.className="name"; nm.textContent=s.title; nm.title=s.title;
+  const rk=document.createElement("span"); rk.className="rank";
+  el.append(rk,art,nm);
+  if(id===selected) el.classList.add("selected");
+  return el;
+}
+
+/* ---------- render ---------- */
+const board=document.getElementById("board"), pool=document.getElementById("pool");
+function render(){
+  board.innerHTML="";
+  for(const t of TIERS){
+    const row=document.createElement("div"); row.className="tier "+t.id;
+    const lab=document.createElement("div"); lab.className="label"; lab.dataset.zone=t.id;
+    lab.innerHTML=`<b>${t.name}</b><small>${t.sub}</small><span class="count"></span>`;
+    const drop=document.createElement("div"); drop.className="drop"; drop.dataset.zone=t.id;
+    drop.dataset.hint="把喜欢的歌拖到这里";
+    for(const id of state.zones[t.id]) drop.appendChild(cardEl(id));
+    row.append(lab,drop); board.appendChild(row);
+  }
+  pool.innerHTML="";
+  for(const id of state.zones.pool) pool.appendChild(cardEl(id));
+  document.getElementById("limitToggle").checked=state.limit;
+  refreshMeta(); applyFilter();
+}
+function refreshMeta(){
+  let offset=0;
+  for(const t of TIERS){
+    const n=state.zones[t.id].length;
+    board.querySelector(`.label[data-zone="${t.id}"] .count`).textContent=state.limit?`${n}/${t.cap}`:`${n} 首`;
+    board.querySelectorAll(`.drop[data-zone="${t.id}"] .card .rank`).forEach((r,i)=>r.textContent="#"+(offset+i+1));
+    offset+=state.limit?t.cap:n;
+  }
+  document.getElementById("poolCount").textContent=`${state.zones.pool.length} / ${state.songs.length} 首`;
+}
+function applyFilter(){
+  const q=document.getElementById("search").value.trim().toLowerCase();
+  pool.querySelectorAll(".card").forEach(c=>{ c.style.display=(!q||song(c.dataset.id).title.toLowerCase().includes(q))?"":"none"; });
+}
+function syncFromDOM(){
+  document.querySelectorAll(".drop[data-zone]").forEach(z=>{
+    state.zones[z.dataset.zone]=[...z.querySelectorAll(":scope > .card")].map(c=>c.dataset.id);
+  });
+  save(); refreshMeta();
+}
+
+/* ---------- move helpers ---------- */
+function moveTo(id,zone){
+  const from=zoneOf(id); if(from===zone) return true;
+  if(state.zones[zone].length>=capOf(zone)){ toast(`${TIERS.find(t=>t.id===zone).name} 已满（${capOf(zone)} 首），先移出一首吧`); return false; }
+  state.zones[from]=state.zones[from].filter(x=>x!==id);
+  state.zones[zone].push(id); save(); render(); return true;
+}
+
+/* ---------- selection ---------- */
+let selected=null;
+const selbar=document.getElementById("selbar");
+function select(id){
+  selected=(selected===id)?null:id;
+  document.querySelectorAll(".card.selected").forEach(c=>c.classList.remove("selected"));
+  document.querySelectorAll(".label").forEach(l=>l.classList.toggle("sel-target",!!selected));
+  if(selected){
+    document.querySelectorAll(`.card[data-id="${selected}"]`).forEach(c=>c.classList.add("selected"));
+    document.getElementById("selTitle").textContent=song(selected).title;
+    { const t=song(selected).title; document.getElementById("amLink").href=(pcache[t]&&pcache[t].link)||amSearch(t); }
+    document.getElementById("delBtn").style.display=selected.startsWith("c")?"":"none";
+    selbar.classList.add("show");
+  } else selbar.classList.remove("show");
+}
+selbar.addEventListener("click",e=>{
+  const b=e.target.closest("button"); if(!b||!selected) return;
+  const act=b.dataset.act, id=selected;
+  if(act==="close") return select(null);
+  if(act==="cover"){ coverTarget=id; fileInput.click(); return; }
+  if(act==="uncover"){ delete state.covers[id]; save(); render(); return; }
+  if(act==="delete"){
+    if(!confirm(`删除自定义歌曲「${song(id).title}」？`)) return;
+    state.songs=state.songs.filter(x=>x.id!==id);
+    for(const z in state.zones) state.zones[z]=state.zones[z].filter(x=>x!==id);
+    delete state.covers[id]; select(null); save(); render(); return;
+  }
+  if(moveTo(id,act)) select(null);
+});
+board.addEventListener("click",e=>{
+  const lab=e.target.closest(".label"); if(lab&&selected){ if(moveTo(selected,lab.dataset.zone)) select(null); }
+});
+document.getElementById("poolTitle").addEventListener("click",()=>{ if(selected){ moveTo(selected,"pool"); select(null);} });
+
+/* ---------- drag & drop (pointer based: mouse + touch) ---------- */
+let drag=null;
+document.addEventListener("pointerdown",e=>{
+  const card=e.target.closest(".card"); if(!card||e.button>0) return;
+  if(e.target.closest(".play")) return;
+  drag={card,id:card.dataset.id,sx:e.clientX,sy:e.clientY,x:e.clientX,y:e.clientY,started:false,touch:e.pointerType!=="mouse",timer:null};
+  if(drag.touch){ drag.timer=setTimeout(()=>{ if(drag&&!drag.started) startDrag(); },260); }
+});
+document.addEventListener("pointermove",e=>{
+  if(!drag) return;
+  drag.x=e.clientX; drag.y=e.clientY;
+  const dist=Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy);
+  if(!drag.started){
+    if(drag.touch){ if(dist>10){ clearTimeout(drag.timer); drag=null; } return; } // let it scroll
+    if(dist<6) return;
+    startDrag();
+  }
+  moveGhost(); placeAt(e.clientX,e.clientY); autoScroll(e.clientY);
+});
+document.addEventListener("touchmove",e=>{ if(drag&&drag.started) e.preventDefault(); },{passive:false});
+document.addEventListener("pointerup",()=>{
+  if(!drag) return; clearTimeout(drag.timer);
+  if(!drag.started){ const id=drag.id; drag=null; select(id); togglePlay(id); return; }
+  endDrag(true);
+});
+document.addEventListener("pointercancel",()=>{ if(drag){ clearTimeout(drag.timer); if(drag.started) endDrag(false); drag=null; } });
+document.addEventListener("contextmenu",e=>{ if(drag&&drag.started) e.preventDefault(); });
+
+function startDrag(){
+  drag.started=true;
+  const r=drag.card.getBoundingClientRect();
+  drag.ox=drag.sx-r.left; drag.oy=drag.sy-r.top;
+  const g=drag.card.cloneNode(true); g.classList.add("ghost"); g.classList.remove("selected");
+  g.style.width=r.width+"px"; document.body.appendChild(g); drag.ghost=g;
+  drag.card.classList.add("placeholder");
+  drag.home={parent:drag.card.parentNode,next:drag.card.nextSibling};
+  document.body.style.cursor="grabbing";
+  moveGhost();
+}
+function moveGhost(){ drag.ghost.style.left=(drag.x-drag.ox)+"px"; drag.ghost.style.top=(drag.y-drag.oy)+"px"; }
+function clearZoneMarks(){ document.querySelectorAll(".drop.over,.drop.full").forEach(z=>z.classList.remove("over","full")); }
+function placeAt(x,y){
+  const el=document.elementFromPoint(x,y);
+  let zone=el&&el.closest(".drop");
+  if(!zone&&el){ const lab=el.closest(".label"); if(lab) zone=board.querySelector(`.drop[data-zone="${lab.dataset.zone}"]`); }
+  clearZoneMarks();
+  if(!zone) return;
+  const others=[...zone.querySelectorAll(":scope > .card")].filter(c=>c!==drag.card);
+  if(zone!==drag.card.parentNode && others.length>=capOf(zone.dataset.zone)){ zone.classList.add("full"); return; }
+  zone.classList.add("over");
+  let before=null;
+  for(const c of others){
+    if(c.style.display==="none") continue;
+    const r=c.getBoundingClientRect();
+    if(y<r.top){ before=c; break; }
+    if(y<=r.bottom && x<r.left+r.width/2){ before=c; break; }
+  }
+  if(before){ if(drag.card.nextSibling!==before) zone.insertBefore(drag.card,before); }
+  else if(zone.lastElementChild!==drag.card || drag.card.parentNode!==zone) zone.appendChild(drag.card);
+  if(zone!==drag.home.parent || true) refreshCountsLive();
+}
+function refreshCountsLive(){
+  for(const t of TIERS){
+    const n=board.querySelectorAll(`.drop[data-zone="${t.id}"] > .card`).length;
+    board.querySelector(`.label[data-zone="${t.id}"] .count`).textContent=state.limit?`${n}/${t.cap}`:`${n} 首`;
+  }
+}
+function endDrag(commit){
+  const el=document.elementFromPoint(drag.x,drag.y);
+  const overSomething=el&&(el.closest(".drop")||el.closest(".label"));
+  drag.ghost.remove(); drag.card.classList.remove("placeholder");
+  document.body.style.cursor=""; clearZoneMarks();
+  if(commit&&!overSomething){ drag.home.parent.insertBefore(drag.card,drag.home.next); }
+  drag=null;
+  if(commit) syncFromDOM(); else render();
+  refreshMeta();
+}
+let scrollRAF=null;
+function autoScroll(y){
+  cancelAnimationFrame(scrollRAF);
+  const edge=70, h=window.innerHeight;
+  const v=y<edge?-(edge-y)/4:y>h-edge?(y-(h-edge))/4:0;
+  if(!v||!drag) return;
+  const step=()=>{ if(!drag) return; window.scrollBy(0,v); placeAt(drag.x,drag.y); scrollRAF=requestAnimationFrame(step); };
+  scrollRAF=requestAnimationFrame(step);
+}
+document.addEventListener("pointerup",()=>cancelAnimationFrame(scrollRAF));
+
+/* ---------- covers ---------- */
+const fileInput=document.getElementById("fileInput"); let coverTarget=null;
+fileInput.addEventListener("change",()=>{ const f=fileInput.files[0]; if(f&&coverTarget) setCover(coverTarget,f); fileInput.value=""; });
+function setCover(id,file){
+  if(!file.type.startsWith("image/")) return toast("请选择图片文件");
+  const rd=new FileReader();
+  rd.onload=()=>{
+    const img=new Image();
+    img.onload=()=>{
+      const S=180, c=document.createElement("canvas"); c.width=c.height=S;
+      const m=Math.min(img.width,img.height), ctx=c.getContext("2d");
+      ctx.drawImage(img,(img.width-m)/2,(img.height-m)/2,m,m,0,0,S,S);
+      state.covers[id]=c.toDataURL("image/jpeg",.85); save(); render(); toast("封面已更新",true);
+    };
+    img.src=rd.result;
+  };
+  rd.readAsDataURL(file);
+}
+document.addEventListener("dragover",e=>{
+  if(![...e.dataTransfer.types].includes("Files")) return;
+  e.preventDefault();
+  document.querySelectorAll(".card.filedrop").forEach(c=>c.classList.remove("filedrop"));
+  const c=e.target.closest&&e.target.closest(".card"); if(c) c.classList.add("filedrop");
+});
+document.addEventListener("dragleave",e=>{ if(!e.relatedTarget) document.querySelectorAll(".card.filedrop").forEach(c=>c.classList.remove("filedrop")); });
+document.addEventListener("drop",e=>{
+  if(![...e.dataTransfer.types].includes("Files")) return;
+  e.preventDefault();
+  document.querySelectorAll(".card.filedrop").forEach(c=>c.classList.remove("filedrop"));
+  const c=e.target.closest&&e.target.closest(".card");
+  if(!c||e.dataTransfer.files.length>1) return bulkImport(e.dataTransfer.files);
+  setCover(c.dataset.id,e.dataTransfer.files[0]);
+});
+
+/* ---------- bulk cover import (match by file name) ---------- */
+const norm=s=>s.normalize("NFKC").toLowerCase().replace(/\.(jpe?g|png|webp|gif|bmp|avif|heic)$/i,"").replace(/[\s\p{P}\p{S}]/gu,"");
+function loadCover(file){
+  return new Promise((res,rej)=>{
+    const rd=new FileReader();
+    rd.onload=()=>{ const img=new Image();
+      img.onload=()=>{ const S=180,c=document.createElement("canvas"); c.width=c.height=S;
+        const m=Math.min(img.width,img.height); c.getContext("2d").drawImage(img,(img.width-m)/2,(img.height-m)/2,m,m,0,0,S,S);
+        res(c.toDataURL("image/jpeg",.85)); };
+      img.onerror=rej; img.src=rd.result; };
+    rd.onerror=rej; rd.readAsDataURL(file);
+  });
+}
+async function bulkImport(fileList){
+  const files=[...fileList].filter(f=>f.type.startsWith("image/"));
+  if(!files.length) return toast("没有找到图片文件");
+  const keys=state.songs.map(s=>({id:s.id,k:norm(s.title)})).filter(x=>x.k);
+  let ok=0; const miss=[];
+  for(const f of files){
+    const fk=norm(f.name);
+    let hit=keys.find(x=>x.k===fk);
+    if(!hit){
+      const cand=keys.filter(x=>fk.includes(x.k)||(fk.length>=3&&x.k.includes(fk))).sort((a,b)=>b.k.length-a.k.length);
+      hit=cand[0];
+    }
+    if(!hit){ miss.push(f.name); continue; }
+    try{ state.covers[hit.id]=await loadCover(f); ok++; }catch(e){ miss.push(f.name); }
+  }
+  save(); render();
+  if(miss.length) toast(`已匹配 ${ok} 张；${miss.length} 张没对上歌名：${miss.slice(0,3).join("、")}${miss.length>3?" …":""}`,false,5000);
+  else toast(`已导入 ${ok} 张封面`,true);
+}
+const bulkInput=document.getElementById("bulkInput");
+document.getElementById("bulkBtn").addEventListener("click",()=>bulkInput.click());
+bulkInput.addEventListener("change",()=>{ bulkImport(bulkInput.files); bulkInput.value=""; });
+
+/* ---------- toolbar ---------- */
+document.getElementById("search").addEventListener("input",applyFilter);
+document.getElementById("limitToggle").addEventListener("change",e=>{
+  if(e.target.checked){
+    // push overflow back to pool
+    for(const t of TIERS){ const extra=state.zones[t.id].splice(t.cap); state.zones.pool.unshift(...extra); }
+  }
+  state.limit=e.target.checked; save(); render();
+});
+document.getElementById("shuffleBtn").addEventListener("click",()=>{
+  const a=state.zones.pool; for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}
+  save(); render();
+});
+document.getElementById("resetBtn").addEventListener("click",()=>{
+  if(!confirm("把所有歌曲移回待选区？（自定义歌曲和封面会保留）")) return;
+  state.zones={t4:[],t8:[],t16:[],t32:[],pool:state.songs.map(x=>x.id)}; select(null); save(); render();
+});
+document.getElementById("addBtn").addEventListener("click",()=>{
+  const t=(prompt("输入歌曲名：")||"").trim(); if(!t) return;
+  const id="c"+Date.now(); state.songs.push({id,title:t}); state.zones.pool.unshift(id); save(); render(); toast("已添加到待选区",true);
+});
+document.getElementById("exportBtn").addEventListener("click",async()=>{
+  if(typeof html2canvas!=="function") return toast("图片导出组件没加载出来，可以直接截图");
+  select(null);
+  const wrap=document.createElement("div");
+  wrap.style.cssText="position:fixed;left:-99999px;top:0;width:1100px;padding:24px;background:#071a33;font-family:inherit;color:#eaf4ff";
+  wrap.innerHTML='<div style="font-size:24px;font-weight:800;margin-bottom:14px">我的 Aqours 团体曲排名</div>';
+  const clone=board.cloneNode(true); clone.querySelectorAll(".play").forEach(p=>p.remove()); clone.querySelectorAll(".card .name").forEach(n=>{n.style.display="block";n.style.webkitLineClamp="unset";n.style.maxHeight="2.7em";});
+  wrap.appendChild(clone); document.body.appendChild(wrap);
+  try{
+    const cv=await html2canvas(wrap,{backgroundColor:"#071a33",scale:2,useCORS:true});
+    const url=cv.toDataURL("image/png");
+    document.getElementById("exportImg").src=url;
+    document.getElementById("overlay").classList.add("show");
+  }catch(err){ toast("导出失败，可以直接截图保存"); }
+  wrap.remove();
+});
+document.getElementById("closeOverlay").addEventListener("click",()=>document.getElementById("overlay").classList.remove("show"));
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ select(null); document.getElementById("overlay").classList.remove("show"); } });
+
+let toastT;
+function toast(msg,ok,ms){ const t=document.getElementById("toast"); t.textContent=msg; t.classList.toggle("ok",!!ok); t.classList.add("show"); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove("show"),ms||2200); }
+
+/* ---------- preview playback (Apple Music 30s previews) ---------- */
+const PKEY="aqours-preview-v1";
+let pcache={}; try{ pcache=JSON.parse(localStorage.getItem(PKEY))||{}; }catch(e){}
+const audio=new Audio(); audio.preload="none";
+let playingId=null, netBlocked=false, jsonpN=0;
+const amSearch=t=>"https://music.apple.com/jp/search?term="+encodeURIComponent("Aqours "+t);
+function setPlaying(id){
+  playingId=id;
+  document.querySelectorAll(".card").forEach(c=>{ const on=c.dataset.id===id; c.classList.toggle("playing",on);
+    const b=c.querySelector(".play"); if(b) b.textContent=on?"■":"▶"; });
+}
+audio.addEventListener("ended",()=>setPlaying(null));
+function itunes(term){
+  const url="https://itunes.apple.com/search?country=jp&entity=song&limit=25&term="+encodeURIComponent(term);
+  return fetch(url).then(r=>{ if(!r.ok) throw 0; return r.json(); }).catch(()=>new Promise((res,rej)=>{
+    const cb="__it"+(++jsonpN), s=document.createElement("script");
+    const t=setTimeout(()=>{ cleanup(); rej(new Error("net")); },6000);
+    function cleanup(){ clearTimeout(t); delete window[cb]; s.remove(); }
+    window[cb]=d=>{ cleanup(); res(d); }; s.onerror=()=>{ cleanup(); rej(new Error("net")); };
+    s.src=url+"&callback="+cb; document.head.appendChild(s);
+  }));
+}
+const BAD=/off ?vocal|instrumental|tv ?size|tvサイズ|ver\.|version|remix|solo/i;
+async function findPreview(title){
+  if(title in pcache) return pcache[title];
+  const d=await itunes("Aqours "+title), k=norm(title);
+  const rs=(d.results||[]).filter(r=>r.previewUrl&&/aqours/i.test(r.artistName||""));
+  const pick=rs.find(r=>norm(r.trackName)===k&&!BAD.test(r.trackName))
+          ||rs.find(r=>norm(r.trackName)===k)
+          ||rs.find(r=>norm(r.trackName).startsWith(k)&&!BAD.test(r.trackName));
+  const v=pick?{url:pick.previewUrl,link:pick.trackViewUrl}:null;
+  pcache[title]=v; try{ localStorage.setItem(PKEY,JSON.stringify(pcache)); }catch(e){}
+  return v;
+}
+document.addEventListener("click",e=>{
+  const b=e.target.closest&&e.target.closest(".play"); if(!b) return;
+  e.stopPropagation();
+  const id=b.closest(".card").dataset.id;
+  if(selected!==id) select(id);
+  togglePlay(id);
+});
+async function togglePlay(id){
+  const s=song(id); if(!s) return;
+  if(playingId===id){ audio.pause(); setPlaying(null); return; }
+  audio.pause();
+  if(netBlocked){ setPlaying(null); toast("试听连不上，点底部的“Apple Music ↗”去听这首",false,3500); return; }
+  setPlaying(id);
+  const pb=document.querySelector(`.card[data-id="${id}"] .play`); if(pb) pb.textContent="…";
+  if(!(s.title in pcache)) toast("正在找试听…",true,1500);
+  try{
+    const v=await findPreview(s.title);
+    if(playingId!==id) return;
+    if(!v){ setPlaying(null); toast("没找到这首的试听，可以选中卡片后点“Apple Music ↗”搜索",false,3500); return; }
+    audio.src=v.url; await audio.play();
+  }catch(err){
+    if(playingId!==id) return;
+    setPlaying(null);
+    if(err&&err.name==="NotAllowedError") return toast("浏览器没有允许播放，再点一次 ▶");
+    netBlocked=true; console.warn("preview failed",err);
+    toast("这个页面连不上 Apple 的试听（可能被 claude.ai 拦截），点底部的“Apple Music ↗”去听",false,5000);
+  }
+}
+
+load(); render();
+</script>
+</body>
+</html>
