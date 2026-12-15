@@ -95,6 +95,8 @@ main{max-width:1280px;margin:0 auto}
 #toast.ok{background:#1eaa7a}
 .hint{color:var(--muted);font-size:12px;margin:10px 2px 0;line-height:1.6}
 
+.site-footer{max-width:1280px;margin:28px auto 0;padding:16px 4px 0;border-top:1px solid var(--line);text-align:center;color:var(--muted);font-size:12px;line-height:1.8}
+.site-footer b{color:var(--text)}
 /* ===== export overlay ===== */
 #overlay{position:fixed;inset:0;background:rgba(3,10,22,.85);z-index:3000;display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;padding:20px}
 #overlay.show{display:flex}
@@ -143,6 +145,11 @@ main{max-width:1280px;margin:0 auto}
     换专辑封面：把封面图片按歌名命名（如 <code>未体験HORIZON.jpg</code>），点“批量导入封面”一次选中全部，或把一堆图片拖到页面空白处，会按文件名自动匹配歌曲；标点、空格、全半角不影响匹配。单首也可以把图片直接拖到卡片上，或点选卡片后点“换封面”。排名和封面会自动保存在这个浏览器里。
   </p>
 </main>
+<footer class="site-footer">
+  <div>创作者：<b>floatinglights</b> &amp; <b>Claude</b></div>
+  <div>本页面为粉丝自制的非商业作品。Aqours 歌曲名称、专辑封面及相关素材的版权归各自的原权利人所有，仅供个人欣赏与排名使用。</div>
+  <div>未经许可，请勿将本页面或其中素材用于商业用途或任何侵犯他人权利的用途。</div>
+</footer>
 
 <div id="selbar">
   <span class="t" id="selTitle"></span>
