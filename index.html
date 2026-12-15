@@ -97,6 +97,14 @@ main{max-width:1280px;margin:0 auto}
 
 .site-footer{max-width:1280px;margin:28px auto 0;padding:16px 4px 0;border-top:1px solid var(--line);text-align:center;color:var(--muted);font-size:12px;line-height:1.8}
 .site-footer b{color:var(--text)}
+/* ===== name modal ===== */
+.modal{position:fixed;inset:0;background:rgba(3,10,22,.7);z-index:2500;display:none;align-items:center;justify-content:center;padding:20px}
+.modal.show{display:flex}
+.modal .box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;width:min(360px,100%);box-shadow:0 12px 40px rgba(0,0,0,.55)}
+.modal .mt{font-size:16px;font-weight:700;margin-bottom:12px}
+.modal input{width:100%;background:#0a2140;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:10px 12px;font:inherit;font-size:15px}
+.modal input:focus{outline:none;border-color:var(--accent)}
+.modal .row{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
 /* ===== export overlay ===== */
 #overlay{position:fixed;inset:0;background:rgba(3,10,22,.85);z-index:3000;display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;padding:20px}
 #overlay.show{display:flex}
@@ -172,6 +180,11 @@ main{max-width:1280px;margin:0 auto}
   </div>
   <div class="hint">右键图片选择“复制图片”或“图片另存为”，手机上长按图片保存。</div>
 </div>
+<div id="nameModal" class="modal"><div class="box">
+  <div class="mt">生成排名图片</div>
+  <input id="nameInput" maxlength="20" placeholder="输入你的名字（可以留空）" autocomplete="off">
+  <div class="row"><button id="nameCancel">取消</button><button id="nameOk" class="primary">生成图片</button></div>
+</div></div>
 <input type="file" id="fileInput" accept="image/*" hidden>
 <input type="file" id="bulkInput" accept="image/*" multiple hidden>
 
@@ -547,12 +560,17 @@ document.getElementById("addBtn").addEventListener("click",()=>{
   const t=(prompt("输入歌曲名：")||"").trim(); if(!t) return;
   const id="c"+Date.now(); state.songs.push({id,title:t}); state.zones.pool.unshift(id); save(); render(); toast("已添加到待选区",true);
 });
-document.getElementById("exportBtn").addEventListener("click",async()=>{
+async function doExport(name){
   if(typeof html2canvas!=="function") return toast("图片导出组件没加载出来，可以直接截图");
   select(null);
   const wrap=document.createElement("div");
   wrap.style.cssText="position:fixed;left:-99999px;top:0;width:1100px;padding:24px;background:#071a33;font-family:inherit;color:#eaf4ff";
-  wrap.innerHTML='<div style="font-size:24px;font-weight:800;margin-bottom:14px">我的 Aqours 团体曲排名</div>';
+  const head=document.createElement("div"); head.style.cssText="display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:14px";
+  const ttl=document.createElement("div"); ttl.style.cssText="font-size:24px;font-weight:800";
+  ttl.textContent=name?`${name} 的 Aqours 团体曲排名`:"我的 Aqours 团体曲排名";
+  const d=new Date(), meta=document.createElement("div"); meta.style.cssText="font-size:13px;color:#8fb3d9";
+  meta.textContent=`${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()}`;
+  head.append(ttl,meta); wrap.appendChild(head);
   const clone=board.cloneNode(true); clone.querySelectorAll(".play").forEach(p=>p.remove()); clone.querySelectorAll(".card .name").forEach(n=>{n.style.display="block";n.style.webkitLineClamp="unset";n.style.maxHeight="2.7em";});
   wrap.appendChild(clone); document.body.appendChild(wrap);
   try{
@@ -562,7 +580,21 @@ document.getElementById("exportBtn").addEventListener("click",async()=>{
     document.getElementById("overlay").classList.add("show");
   }catch(err){ toast("导出失败，可以直接截图保存"); }
   wrap.remove();
+}
+const nameModal=document.getElementById("nameModal"), nameInput=document.getElementById("nameInput");
+document.getElementById("exportBtn").addEventListener("click",()=>{
+  try{ nameInput.value=localStorage.getItem("aqours-tier-name")||""; }catch(e){}
+  nameModal.classList.add("show"); setTimeout(()=>{ nameInput.focus(); nameInput.select(); },50);
 });
+function submitName(){
+  const name=nameInput.value.trim().slice(0,20);
+  try{ localStorage.setItem("aqours-tier-name",name); }catch(e){}
+  nameModal.classList.remove("show"); doExport(name);
+}
+document.getElementById("nameOk").addEventListener("click",submitName);
+document.getElementById("nameCancel").addEventListener("click",()=>nameModal.classList.remove("show"));
+nameModal.addEventListener("click",e=>{ if(e.target===nameModal) nameModal.classList.remove("show"); });
+nameInput.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); submitName(); } if(e.key==="Escape") nameModal.classList.remove("show"); });
 document.getElementById("closeOverlay").addEventListener("click",()=>document.getElementById("overlay").classList.remove("show"));
 document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ select(null); document.getElementById("overlay").classList.remove("show"); } });
 
